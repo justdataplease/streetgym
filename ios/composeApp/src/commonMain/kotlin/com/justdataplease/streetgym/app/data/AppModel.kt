@@ -366,7 +366,7 @@ class AppModel(
 
     /** The full-screen ad's breaks on Free (Android: WorkoutAdBreak and adBreakNow). */
     val adBreaks = AdBreaks(ads, adConsent, adStore, elapsed, adFree = { plans.adFree }, timingBusy = { timing.state.busy },
-        resting = { training.resting() })
+        resting = { training.resting() }, inClass = { training.inClass() })
 
     /**
      * The account, the profile, Pro's cloud copy, the leaderboard and progress analytics (Android: account/,

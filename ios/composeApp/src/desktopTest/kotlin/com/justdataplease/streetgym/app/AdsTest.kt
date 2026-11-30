@@ -20,13 +20,11 @@ import com.justdataplease.streetgym.app.data.AdPrivacy
 import com.justdataplease.streetgym.app.data.AdRows
 import com.justdataplease.streetgym.app.data.AppModel
 import com.justdataplease.streetgym.app.data.AppSettings
-import com.justdataplease.streetgym.app.data.FocusPage
 import com.justdataplease.streetgym.app.data.MemoryStore
 import com.justdataplease.streetgym.app.data.Plans
 import com.justdataplease.streetgym.app.data.Products
 import com.justdataplease.streetgym.app.data.Program
 import com.justdataplease.streetgym.app.data.StoredProgress
-import com.justdataplease.streetgym.app.data.Training
 import com.justdataplease.streetgym.app.data.WorkoutView
 import com.justdataplease.streetgym.app.data.loadProgram
 import com.justdataplease.streetgym.app.ui.AD_PRIVACY_NONE
@@ -41,8 +39,8 @@ import kotlin.test.assertTrue
 
 /**
  * Ads on Free (Android: WorkoutAdBreak, AdBreakClock, AdBreakPolicy, NativeAdOwner, ManagedNativePlacement and the
- * title bar's Remove ads) on a stepped clock: consent first, none on Plus or Pro, the five-minute rule at the next change
- * of screen, never in the first ten seconds, during a rest, a running Timer or over an offer; the cards where Android
+ * title bar's Remove ads) on a stepped clock: consent first, none on Plus or Pro, the ten-minute rule at the next change
+ * of screen, never in the first ten seconds, inside a class, during a rest, a running Timer or over an offer; the cards where Android
  * puts them, Remove ads, Ad privacy, and a purchase taking every ad away at once.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -58,8 +56,9 @@ class AdsTest {
         val store: MemoryStore = MemoryStore(),
     ) {
         var clock = 0L
+        var inClass = false
         val consent = AdConsent(ads) { adFree }
-        val breaks = AdBreaks(ads, consent, store, { clock }, { adFree }, { busy }, { resting })
+        val breaks = AdBreaks(ads, consent, store, { clock }, { adFree }, { busy }, { resting }, { inClass })
 
         /** Moves the clock on by [millis], ticking every second as the app does. */
         fun run(millis: Long) {
@@ -74,15 +73,15 @@ class AdsTest {
     // ---- Android's own checks of the clock and the policy
 
     @Test
-    fun theGapIsFiveMinutesOfUseAndAFreshInstallWaitsItAll() {
-        assertEquals(5 * 60_000L, AdBreakClock.GAP_MS)
+    fun theGapIsTenMinutesOfUseAndAFreshInstallWaitsItAll() {
+        assertEquals(10 * 60_000L, AdBreakClock.GAP_MS)
         val clock = AdBreakClock()
         clock.resume(0)
-        assertFalse(clock.due(299_999))
-        assertTrue(clock.due(300_000))
-        clock.shown(300_000)
         assertFalse(clock.due(599_999))
         assertTrue(clock.due(600_000))
+        clock.shown(600_000)
+        assertFalse(clock.due(1_199_999))
+        assertTrue(clock.due(1_200_000))
         assertTrue(AdBreakPolicy.mayShow(adFree = false, due = true, resumed = true, timing = false, covered = false, consent = true))
         assertFalse(AdBreakPolicy.mayShow(adFree = true, due = true, resumed = true, timing = false, covered = false, consent = true))
         assertFalse(AdBreakPolicy.mayShow(adFree = false, due = true, resumed = true, timing = true, covered = false, consent = true))
@@ -93,6 +92,17 @@ class AdsTest {
         assertTrue(AdBreakPolicy.mayLoad(false, consent = true, elapsed = AdBreakClock.GAP_MS - 60_000))
         assertFalse(AdBreakPolicy.mayLoad(false, consent = false, elapsed = AdBreakClock.GAP_MS))
         assertFalse(AdBreakPolicy.mayLoad(true, consent = true, elapsed = AdBreakClock.GAP_MS))
+    }
+
+    @Test
+    fun neverInsideAClass() {
+        assertFalse(AdBreakPolicy.inClass(startedAt = null, now = 5_000))
+        assertTrue(AdBreakPolicy.inClass(startedAt = 5_000, now = 5_000))
+        assertTrue(AdBreakPolicy.inClass(startedAt = 5_000, now = 5_000 + AdBreakPolicy.CLASS_HOLD_MS - 1))
+        // A clock set back still counts as the class.
+        assertTrue(AdBreakPolicy.inClass(startedAt = 5_000, now = 1_000))
+        // A class left open for three hours no longer holds the ad back.
+        assertFalse(AdBreakPolicy.inClass(startedAt = 5_000, now = 5_000 + AdBreakPolicy.CLASS_HOLD_MS))
     }
 
     @Test
@@ -151,12 +161,12 @@ class AdsTest {
     // ---- The full-screen ad's breaks
 
     @Test
-    fun atMostOneFullScreenAdEveryFiveMinutesOfUseAtTheNextBreak() {
+    fun atMostOneFullScreenAdEveryTenMinutesOfUseAtTheNextBreak() {
         val rig = Rig()
         rig.consent.gather()
         rig.breaks.resume()
         // Loaded a minute before the gap ends, so it is ready at the next break.
-        rig.run(4 * minute - 1_000L)
+        rig.run(9 * minute - 1_000L)
         assertEquals(0, rig.ads.loads)
         rig.run(1_000L)
         assertEquals(1, rig.ads.loads)
@@ -170,28 +180,31 @@ class AdsTest {
         assertFalse(rig.breaks.atBreak())
         rig.ads.close()
         assertFalse(rig.breaks.atBreak())
-        // Missed breaks don't add up: twenty minutes later, one ad, then five minutes again.
-        rig.run(20 * minute)
+        // Missed breaks don't add up: half an hour later, one ad, then ten minutes again.
+        rig.run(30 * minute)
         assertTrue(rig.breaks.atBreak())
         rig.ads.close()
         assertFalse(rig.breaks.atBreak())
-        rig.run(5 * minute)
+        rig.run(10 * minute)
         assertTrue(rig.breaks.atBreak())
         assertEquals(3, rig.ads.shows)
     }
 
     @Test
-    fun neverInTheFirstTenSecondsNorOverARestATimerOrAnOffer() {
+    fun neverInTheFirstTenSecondsNorInAClassOverARestATimerOrAnOffer() {
         val rig = Rig()
         rig.consent.gather()
         rig.breaks.resume()
-        rig.run(6 * minute)
+        rig.run(11 * minute)
         // Away and back: the first ten seconds are the athlete's own.
         rig.breaks.pause()
         rig.breaks.resume()
         rig.run(9_000L)
         assertFalse(rig.breaks.atBreak())
         rig.run(1_000L)
+        rig.inClass = true
+        assertFalse(rig.breaks.atBreak())
+        rig.inClass = false
         rig.resting = true
         assertFalse(rig.breaks.atBreak())
         rig.resting = false
@@ -215,9 +228,9 @@ class AdsTest {
         // An hour in the background counts for nothing.
         rig.clock += 60 * minute
         rig.breaks.resume()
-        rig.run(1 * minute + 30_000L)
+        rig.run(6 * minute + 30_000L)
         assertFalse(rig.breaks.atBreak())
-        // The app closed and opened again: the three minutes are still there.
+        // The app closed and opened again: the nine and a half minutes are still there.
         rig.breaks.pause()
         val again = Rig(store = store).apply { clock = rig.clock }
         again.consent.gather()
@@ -231,7 +244,7 @@ class AdsTest {
         val rig = Rig()
         rig.consent.gather()
         rig.breaks.resume()
-        rig.run(4 * minute)
+        rig.run(9 * minute)
         assertEquals(1, rig.ads.loads)
         // Never shown for 50 minutes (an offer over every break): let go and loaded again, as Google's expire in an hour.
         rig.run(50 * minute + 1_000L)
@@ -246,31 +259,23 @@ class AdsTest {
     }
 
     @Test
-    fun aFinishedSectionIsABreakOnceItsRestIsOver() {
+    fun aClassHoldsTheAdBackUntilItEndsOrIsLeftThreeHours() {
         var time = 1_795_024_800_000L
         val store = MemoryStore()
         AppSettings(store).placementDone = true
         val model = AppModel(program, StoredProgress(store), now = { time }, zone = TimeZone.UTC, settings = AppSettings(store),
             plans = Plans(store), ads = FakeAds())
         val training = model.training
-        val id = model.today().next!!.id
-        model.start(id)
-        val flow = training.state()!!.flow
-        val warmUp = flow.keys(Training.WARM_UP).size
-        assertTrue(warmUp > 1)
-        repeat(warmUp) { set ->
-            if (set > 0) assertFalse(training.takeSectionBreak())
-            time += 40_000L
-            training.skipRest()
-            training.done((training.state()!!.page as FocusPage.Set).index)
-        }
-        // The warm-up is done; its break waits for the rest after its last set.
-        if (training.resting()) {
-            assertFalse(training.takeSectionBreak())
-            training.skipRest()
-        }
-        assertTrue(training.takeSectionBreak())
-        assertFalse(training.takeSectionBreak())
+        assertFalse(training.inClass())
+        model.start(model.today().next!!.id)
+        assertTrue(training.inClass())
+        time += AdBreakPolicy.CLASS_HOLD_MS - 1
+        assertTrue(training.inClass())
+        time += 1
+        assertFalse(training.inClass())
+        time -= 1
+        training.abandon()
+        assertFalse(training.inClass())
     }
 
     // ---- The screens
@@ -346,7 +351,7 @@ class AdsTest {
     }
 
     @Test
-    fun theFullScreenAdShowsAtTheNextChangeOfScreenButNotBetweenAWorkoutAndItsTimer() = runComposeUiTest {
+    fun theFullScreenAdWaitsForTheClassToEndThenShowsAtTheNextChangeOfScreen() = runComposeUiTest {
         var clock = 0L
         val ads = FakeAds()
         val model = model(ads = ads, clock = { clock })
@@ -357,36 +362,34 @@ class AdsTest {
             clock += 1_000L
             model.adBreaks.tick()
         }
-        use(5)
+        use(10)
         assertEquals(1, ads.loads)
-        // Starting the class is a change of screen: the ad.
+        // Due, but never inside a class: not as it starts, not on its Timer, not on another tab while it runs.
         model.workoutView = WorkoutView.LIST
         onNodeWithText("START WORKOUT").performScrollTo().performClick()
-        assertEquals(1, ads.shows)
-        ads.close()
-        // Five more minutes in the list, which keeps the tab bar: its Timer is part of the workout, no ad.
-        use(6)
         onNodeWithContentDescription("Timer").performClick()
-        assertEquals(1, ads.shows)
-        // Any other change of tab is a break.
         onNodeWithContentDescription("Training").performClick()
-        assertEquals(2, ads.shows)
-        ads.close()
-        // Not again until five more minutes.
+        assertEquals(0, ads.shows)
+        // The class ended: the next change of tab is the break.
+        model.training.abandon()
         onNodeWithContentDescription("Progress").performClick()
-        assertEquals(2, ads.shows)
+        assertEquals(1, ads.shows)
+        ads.close()
+        // Not again until ten more minutes.
+        onNodeWithContentDescription("Training").performClick()
+        assertEquals(1, ads.shows)
         // Settings carries the plans, as an offer does: never there.
-        use(6)
+        use(11)
         onNodeWithContentDescription("Settings").performClick()
-        assertEquals(2, ads.shows)
+        assertEquals(1, ads.shows)
         onNodeWithContentDescription("Today").performClick()
-        assertEquals(3, ads.shows)
+        assertEquals(2, ads.shows)
         ads.close()
         // Plus bought: no more.
         model.plans.buy(Products.PLUS)
-        use(6)
+        use(11)
         onNodeWithContentDescription("Training").performClick()
-        assertEquals(3, ads.shows)
+        assertEquals(2, ads.shows)
         assertEquals(Tier.PLUS, model.tier)
     }
 

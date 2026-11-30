@@ -64,6 +64,7 @@ import com.justdataplease.streetgym.R
 import com.justdataplease.streetgym.account.AccountStore
 import com.justdataplease.streetgym.account.Cloud
 import com.justdataplease.streetgym.account.CloudSync
+import com.justdataplease.streetgym.ads.AdBreakPolicy
 import com.justdataplease.streetgym.ads.AdRowAdapter
 import com.justdataplease.streetgym.ads.ManagedNativePlacement
 import com.justdataplease.streetgym.ads.WorkoutAdBreak
@@ -1851,12 +1852,13 @@ open class HomeActivity : Activity() {
     }
 
     /**
-     * A break for the full-screen ad ([WorkoutAdBreak]): any change of screen or tab, or a finished section (the owner,
-     * 2.11.0: "every 5 minutes … wherever we are"). Never during a rest, nor over a paywall, whether a dialog or a panel
-     * on the screen just shown.
+     * A break for the full-screen ad ([WorkoutAdBreak]): any change of screen or tab (the owner, 2.11.0). Never inside a
+     * class (the owner, 2026-11-30: it waits until the class is finished or left), during a rest, nor over a paywall,
+     * whether a dialog or a panel on the screen just shown.
      */
     private fun adBreakNow() {
         if ((restEndsAtEpochMillis ?: 0L) > System.currentTimeMillis()) return
+        if (AdBreakPolicy.inClass(progressRepository.activeWorkout()?.startedAtEpochMillis, System.currentTimeMillis())) return
         fun hasPaywall(view: View): Boolean = view is TiersPanel ||
             (view is ViewGroup && (0 until view.childCount).any { hasPaywall(view.getChildAt(it)) })
         adBreak.atNaturalBreak(covered = paywallDialog?.isShowing == true || hasPaywall(bodyContainer))
@@ -2639,7 +2641,6 @@ open class HomeActivity : Activity() {
                 refreshChecks()
                 if (doneCount == counted().size) clearRest()
                 scheduleRestUpdates()
-                if (sectionCheck.isChecked && restEndsAtEpochMillis == null) adBreakNow()
             }
             page.addView(header)
             section.exercises.forEachIndexed { exerciseIndex, exercise ->
@@ -2791,7 +2792,7 @@ open class HomeActivity : Activity() {
         scheduleRestUpdates()
     }
 
-    /** One set per screen. Shares set keys, rest timer, ad breaks and finish flow with renderActive. */
+    /** One set per screen. Shares set keys, rest timer and finish flow with renderActive. */
     private fun renderFocus(programId: String) {
         val program = programById(programId) ?: return
         val active = progressRepository.activeWorkout()
@@ -2817,9 +2818,6 @@ open class HomeActivity : Activity() {
                 scheduleRestUpdates()
             }
             override fun skipRest() = clearRest()
-            override fun sectionComplete() {
-                if ((restEndsAtEpochMillis ?: 0L) <= System.currentTimeMillis()) adBreakNow()
-            }
             override fun holdFinished() {
                 if (settings.soundCues) TimingAlerts.tone()
                 TimingAlerts.vibrate(this@HomeActivity)

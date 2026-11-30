@@ -291,8 +291,6 @@ class Training internal constructor(
         held = null
         skips = Owned(active.startedAtEpochMillis, skipped)
         progress.setCompleted(listOf(step.key), completed = true, at = at)
-        // The section's ad break waits for the rest after it, as Android's focus view does.
-        if (flow.isSectionComplete(step.section, active.completedSetIds + step.key)) sectionBreak = true
         val next = flow.firstIncomplete(active.completedSetIds + step.key, skipped)
         val pause = step.set.breakSeconds?.takeIf { it > 0 }
         if (next == null) rest = null
@@ -339,8 +337,6 @@ class Training internal constructor(
         progress.setCompleted(keys, completed, at = at)
         val ticked = if (completed) active.completedSetIds + keys else active.completedSetIds - keys.toSet()
         if (flow.completedCount(ticked) == flow.size) rest = null
-        // Android's list: a section ticked whole with no rest running is a break for the full-screen ad.
-        if (completed && !resting()) sectionBreak = true
         clock = at
         saves.bump()
     }
@@ -465,7 +461,6 @@ class Training internal constructor(
     }
 
     private fun forget() {
-        sectionBreak = false
         rest = null
         held = null
         skips = null
@@ -485,18 +480,8 @@ class Training internal constructor(
         return restEnd(active)?.let { it > now() } == true
     }
 
-    /**
-     * A finished section waits for its ad break (Android: FocusWorkoutView.breakPending, and the list's section box):
-     * true once, when the section is done and no rest runs, which then lets the break go.
-     */
-    fun takeSectionBreak(): Boolean {
-        if (!sectionBreak || resting()) return false
-        sectionBreak = false
-        return true
-    }
-
-    /** A section was just finished, its break not yet taken. */
-    private var sectionBreak = false
+    /** A class is under way: no full-screen ad until it's finished or left (Android: adBreakNow's AdBreakPolicy.inClass). */
+    fun inClass(): Boolean = AdBreakPolicy.inClass(progress.activeWorkout()?.startedAtEpochMillis, now())
 
     /** The rest running and its class, kept for when the phone closes the app (Android: STATE_REST_END, STATE_REST_PROGRAM). */
     fun runningRest(): Pair<String, Long>? {

@@ -152,18 +152,25 @@ class AdBreakClock(private var banked: Long = 0, val interval: Long = GAP_MS) {
     fun shown(now: Long) { banked = 0; if (started != null) started = now }
 
     companion object {
-        /** At most one full-screen ad every five minutes of use (the owner, 2026-10-30). */
-        const val GAP_MS = 5 * 60_000L
+        /** At most one full-screen ad every ten minutes of use (the owner, 2026-11-30; five since 2026-10-30). */
+        const val GAP_MS = 10 * 60_000L
     }
 }
 
 /**
- * When the full-screen ad may show (Android: AdBreakPolicy, line for line): Free only, at a change of screen or tab or a
- * finished section, once the gap has passed, never while a rest, timer, stopwatch or alarm runs, never over an offer or
- * the consent form, only with consent, and never within [AFTER_RESUME_MS] of the app opening or coming back.
+ * When the full-screen ad may show (Android: AdBreakPolicy, line for line): Free only, at a change of screen or tab,
+ * once the gap has passed, never inside a class ([inClass]; the owner, 2026-11-30: the ad waits until the class is
+ * finished or left), never while a rest, timer, stopwatch or alarm runs, never over an offer or the consent form, only
+ * with consent, and never within [AFTER_RESUME_MS] of the app opening or coming back.
  */
 object AdBreakPolicy {
     const val AFTER_RESUME_MS = 10_000L
+
+    /** A class left open this long no longer holds the full-screen ad back, so one never finished can't end the ads. */
+    const val CLASS_HOLD_MS = 3 * 60 * 60_000L
+
+    /** A class started at [startedAt] is under way at [now]: no full-screen ad inside it. */
+    fun inClass(startedAt: Long?, now: Long): Boolean = startedAt != null && now - startedAt < CLASS_HOLD_MS
 
     fun mayShow(adFree: Boolean, due: Boolean, resumed: Boolean, timing: Boolean, covered: Boolean, consent: Boolean): Boolean =
         !adFree && due && resumed && !timing && !covered && consent
@@ -174,12 +181,13 @@ object AdBreakPolicy {
 }
 
 /**
- * The full-screen ad on Free (Android: ads/WorkoutAdBreak.kt and HomeActivity.adBreakNow): every five minutes of use at
- * most, at the next change of screen or tab or a finished section, never over a screen in use. The foreground time is
- * kept under Android's name ("streetgym_ad_breaks" › foreground_ms), so the gap carries across a restart. Every time
- * comes from [elapsed], a clock that only moves on (tests step it).
+ * The full-screen ad on Free (Android: ads/WorkoutAdBreak.kt and HomeActivity.adBreakNow): every ten minutes of use at
+ * most, at the next change of screen or tab outside a class, never over a screen in use. The foreground time is kept
+ * under Android's name ("streetgym_ad_breaks" › foreground_ms), so the gap carries across a restart. Every time comes
+ * from [elapsed], a clock that only moves on (tests step it).
  *
  * [adFree]: Plus or Pro. [timingBusy]: a Timer, stopwatch or alarm runs or rings. [resting]: a workout's rest runs.
+ * [inClass]: a class is under way ([AdBreakPolicy.inClass]).
  */
 @Stable
 class AdBreaks(
@@ -190,6 +198,7 @@ class AdBreaks(
     private val adFree: () -> Boolean,
     private val timingBusy: () -> Boolean,
     private val resting: () -> Boolean,
+    private val inClass: () -> Boolean,
 ) {
     private val clock = AdBreakClock(store.get(FOREGROUND_MS)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L)
     private var resumed = false
@@ -247,12 +256,12 @@ class AdBreaks(
     }
 
     /**
-     * A natural break (Android: atNaturalBreak, called by adBreakNow on a change of screen or tab or a finished section):
-     * shows the ad when it may. Never during a rest, nor over an offer ([covered]: an offer's dialog, or Settings with
-     * its plans), nor while Google's form or Apple's question is up. True when an ad showed.
+     * A natural break (Android: atNaturalBreak, called by adBreakNow on a change of screen or tab): shows the ad when it
+     * may. Never inside a class or during a rest, nor over an offer ([covered]: an offer's dialog, or Settings with its
+     * plans), nor while Google's form or Apple's question is up. True when an ad showed.
      */
     fun atBreak(covered: Boolean = false): Boolean {
-        if (resting()) return false
+        if (resting() || inClass()) return false
         val now = elapsed()
         // Never as the app opens or comes back: the first taps after that are the athlete's own.
         if (now - resumedAt < AdBreakPolicy.AFTER_RESUME_MS) return false

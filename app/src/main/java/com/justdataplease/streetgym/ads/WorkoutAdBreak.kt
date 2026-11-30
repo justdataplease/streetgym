@@ -72,8 +72,7 @@ class WorkoutAdBreak(private val activity: Activity) {
     }
 
     /**
-     * Called on a change of screen or tab and at a finished section, never mid-set or during a rest. [covered]: a
-     * paywall is in view, as a dialog or on the screen.
+     * Called on a change of screen or tab outside a class. [covered]: a paywall is in view, as a dialog or on the screen.
      */
     fun atNaturalBreak(covered: Boolean = false) {
         val now = SystemClock.elapsedRealtime()

@@ -240,8 +240,8 @@ fun Shell(
     val links = androidx.compose.ui.platform.LocalUriHandler.current
     // A class asked to start while another is in progress: starting it ends the other, so the athlete is asked.
     var replacing by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-    // A change of screen or tab is a break for the full-screen ad on Free (Android: adBreakNow): never over an offer,
-    // whether a dialog or Settings with its plans, and never between a workout and its Timer.
+    // A change of screen or tab is a break for the full-screen ad on Free (Android: adBreakNow): never inside a class,
+    // never over an offer, whether a dialog or Settings with its plans, and never between a workout and its Timer.
     fun adBreak() { model.adBreaks.atBreak(covered = shown is Shown.Offer || stack.last() == Screen.Settings) }
     fun openTab(tab: Screen) {
         val midWorkout = stack.last() is Screen.Workout && tab == Screen.Timer
@@ -288,10 +288,8 @@ fun Shell(
     LaunchedEffect(timing) {
         while (true) {
             timing.checkDue()
-            // The full-screen ad is kept ready on Free (Android: timingTick's adBreak.tick), and a section finished in
-            // a workout is a break once its rest is over (Android: FocusWorkoutView's breakPending).
+            // The full-screen ad is kept ready on Free (Android: timingTick's adBreak.tick).
             model.adBreaks.tick()
-            if (model.training.takeSectionBreak()) adBreak()
             // A change to save settles, then the cloud copy and the score follow (Android: cloudChanged's 3 s).
             model.cloud.tick()
             delay(1_000L)

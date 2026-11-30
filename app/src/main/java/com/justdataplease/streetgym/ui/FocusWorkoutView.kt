@@ -101,7 +101,7 @@ class FocusWorkoutView(
     private val host: Host,
 ) : FrameLayout(context) {
 
-    /** What the activity owns: saved set checks, the rest timer, ad breaks and the finish flow. */
+    /** What the activity owns: saved set checks, the rest timer and the finish flow. */
     interface Host {
         fun completedSets(): Set<String>
         fun setCompleted(key: String, completed: Boolean)
@@ -109,7 +109,6 @@ class FocusWorkoutView(
         fun startRest(seconds: Int)
         fun addRest(seconds: Int)
         fun skipRest()
-        fun sectionComplete()
         fun holdFinished()
         fun finish(completedSets: Int, totalSets: Int)
         /** Exercises done as their easier option ([WorkoutStep.exerciseKey]), credited to the easier movement. */
@@ -135,7 +134,6 @@ class FocusWorkoutView(
     private var position: Int? = null
     private var readout: TextView? = null
     private var announcedRest = 0L
-    private var breakPending = false
     private val tick = object : Runnable {
         override fun run() {
             update()
@@ -184,11 +182,6 @@ class FocusWorkoutView(
         }
         addView(screen, LayoutParams(MATCH, MATCH))
         screen.applyThemeType()
-        // A section's ad break waits for its rest to end, as in the list view.
-        if (mode != Mode.REST && breakPending) {
-            breakPending = false
-            host.sectionComplete()
-        }
     }
 
     private fun update() {
@@ -606,7 +599,6 @@ class FocusWorkoutView(
         skipped -= step.key
         host.setCompleted(step.key, true)
         val completed = host.completedSets()
-        if (flow.isSectionComplete(step.section, completed)) breakPending = true
         val next = flow.firstIncomplete(completed, skipped)
         val rest = step.set.breakSeconds?.takeIf { it > 0 }
         if (next == null) host.skipRest() else rest?.let(host::startRest)

@@ -68,12 +68,12 @@ class TimingStateTest {
         val clock = AdBreakClock(); clock.resume(0); clock.pause(150_000)
         assertFalse(clock.due(9_000_000))
         clock.resume(10_000_000)
-        assertFalse(clock.due(10_149_999)); assertTrue(clock.due(10_150_000))
-        clock.shown(10_150_000); assertFalse(clock.due(10_150_001))
+        assertFalse(clock.due(10_449_999)); assertTrue(clock.due(10_450_000))
+        clock.shown(10_450_000); assertFalse(clock.due(10_450_001))
     }
     @Test fun missedAdBreakDoesNotQueueSeveralAds() {
         val clock = AdBreakClock(); clock.resume(0)
         assertTrue(clock.due(1_800_000)); clock.shown(1_800_000)
-        assertFalse(clock.due(1_800_000)); assertTrue(clock.due(2_100_000))
+        assertFalse(clock.due(2_399_999)); assertTrue(clock.due(2_400_000))
     }
 }

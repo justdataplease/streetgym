@@ -10,19 +10,25 @@ class AdBreakClock(private var banked: Long = 0, val interval: Long = GAP_MS) {
     fun shown(now: Long) { banked = 0; if (started != null) started = now }
 
     companion object {
-        /** At most one full-screen ad every five minutes of use (the owner, 2026-10-30; was ten). */
-        const val GAP_MS = 5 * 60_000L
+        /** At most one full-screen ad every ten minutes of use (the owner, 2026-11-30; five since 2026-10-30, ten before). */
+        const val GAP_MS = 10 * 60_000L
     }
 }
 
 /**
- * When the full-screen ad may show: Free only, at a change of screen or tab or a finished section (2.11.0; before, only
- * a finished section or leaving a workout), once the gap has passed, never while a rest, timer, stopwatch or alarm
- * runs, never over the paywall or the consent form, and only with ad consent. Never within [AFTER_RESUME_MS] of the app
- * opening or coming back, so the ad never greets an opening app.
+ * When the full-screen ad may show: Free only, at a change of screen or tab, once the gap has passed, never inside a
+ * class ([inClass]; the owner, 2026-11-30: the ad waits until the class is finished or left), never while a timer,
+ * stopwatch or alarm runs, never over the paywall or the consent form, and only with ad consent. Never within
+ * [AFTER_RESUME_MS] of the app opening or coming back, so the ad never greets an opening app.
  */
 object AdBreakPolicy {
     const val AFTER_RESUME_MS = 10_000L
+
+    /** A class left open this long no longer holds the full-screen ad back, so one never finished can't end the ads. */
+    const val CLASS_HOLD_MS = 3 * 60 * 60_000L
+
+    /** A class started at [startedAt] is under way at [now]: no full-screen ad inside it. */
+    fun inClass(startedAt: Long?, now: Long): Boolean = startedAt != null && now - startedAt < CLASS_HOLD_MS
 
     fun mayShow(adFree: Boolean, due: Boolean, resumed: Boolean, timing: Boolean, covered: Boolean, consent: Boolean): Boolean =
         !adFree && due && resumed && !timing && !covered && consent

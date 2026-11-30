@@ -9,15 +9,24 @@ class AdBreakPolicyTest {
                      covered: Boolean = false, consent: Boolean = true) =
         AdBreakPolicy.mayShow(tier.adFree, due, resumed, timing, covered, consent)
 
-    @Test fun theGapIsFiveMinutesOfUse() {
-        assertEquals(5 * 60_000L, AdBreakClock.GAP_MS)
+    @Test fun theGapIsTenMinutesOfUse() {
+        assertEquals(10 * 60_000L, AdBreakClock.GAP_MS)
         val clock = AdBreakClock(); clock.resume(0)
-        assertFalse(clock.due(299_999)); assertTrue(clock.due(300_000))
-        clock.shown(300_000)
         assertFalse(clock.due(599_999)); assertTrue(clock.due(600_000))
+        clock.shown(600_000)
+        assertFalse(clock.due(1_199_999)); assertTrue(clock.due(1_200_000))
+    }
+    @Test fun neverInsideAClass() {
+        assertFalse(AdBreakPolicy.inClass(startedAt = null, now = 5_000))
+        assertTrue(AdBreakPolicy.inClass(startedAt = 5_000, now = 5_000))
+        assertTrue(AdBreakPolicy.inClass(startedAt = 5_000, now = 5_000 + AdBreakPolicy.CLASS_HOLD_MS - 1))
+        // A clock set back still counts as the class.
+        assertTrue(AdBreakPolicy.inClass(startedAt = 5_000, now = 1_000))
+        // A class left open for three hours no longer holds the ad back.
+        assertFalse(AdBreakPolicy.inClass(startedAt = 5_000, now = 5_000 + AdBreakPolicy.CLASS_HOLD_MS))
     }
     @Test fun aFreshInstallWaitsTheWholeGap() {
-        // App open is never a break, and the clock starts empty: nothing in the first five minutes.
+        // App open is never a break, and the clock starts empty: nothing in the first ten minutes.
         val clock = AdBreakClock(); clock.resume(1_000)
         assertFalse(show(due = clock.due(1_000)))
         assertFalse(show(due = clock.due(1_000 + AdBreakClock.GAP_MS - 1)))
