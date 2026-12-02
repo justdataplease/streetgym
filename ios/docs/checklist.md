@@ -13,7 +13,7 @@ Written 18 Nov 2026; updated the same day after rounds 1 to 13 (what rounds 11 t
 | 3. Today | 23 | 22 | 1 | 1 |
 | 4. The class page | 11 | 11 | 0 | 0 |
 | 5. Line-man animations | 12 | 12 | 0 | 0 |
-| 6. Training a class: focus view | 18 | 18 | 0 | 0 |
+| 6. Training a class: focus view | 19 | 19 | 0 | 0 |
 | 7. Training a class: list view | 13 | 13 | 0 | 0 |
 | 8. Finishing, repeats and exams | 15 | 15 | 0 | 0 |
 | 9. Training › Levels | 19 | 19 | 0 | 0 |
@@ -34,7 +34,7 @@ Written 18 Nov 2026; updated the same day after rounds 1 to 13 (what rounds 11 t
 | 24. Sharing and progress analytics | 7 | 1 | 6 | 6 |
 | 25. Accessibility and languages | 12 | 12 | 0 | 0 |
 | 26. Anything else | 2 | 2 | 0 | 0 |
-| **All** | **345** | **292** | **53** | **53** |
+| **All** | **346** | **293** | **53** | **53** |
 
 "Waiting on the owner" counts lines still to tick whose last step needs the owner (every one of them is built now; the last, Google Analytics in the app, §24, new in Android 2.15.0, on 27 Nov 2026); most can be built and tested first with a test double (a `.storekit` file, Google's demo ad units, a made-up profile).
 
@@ -139,6 +139,7 @@ Written 18 Nov 2026; updated the same day after rounds 1 to 13 (what rounds 11 t
 - [x] Timed set: "Start 30 s" counts down in the timer face; a per-side hold then offers "Start side 2" (FocusWorkoutView.startHold, rounds → Training.startHold)
 - [x] Back reopens the previous set and unticks it, greyed on the first set (FocusWorkoutView.back → Training.back)
 - [x] Skip leaves the set for later (FocusWorkoutView.skip → Training.skip)
+- [x] In the warm-up, "Skip warm-up" beside Finish (on its sets and rests) ticks every warm-up set and opens the first set after it (FocusWorkoutView.strip, skipWarmup → FocusScreen.kt Strip, Training.skipWarmUp)
 - [x] Rest fills the screen: "Rest", the countdown as large as fits, "Next: <exercise> · set N", +15 s, Skip rest (FocusWorkoutView.restScreen → RestPage)
 - [x] No rest after the class's last set (FocusWorkoutView.done → Training.done)
 - [x] Summary: "Class complete" or "End of class", "Started N min ago", "N sets skipped", Finish workout, Back, Do skipped sets (FocusWorkoutView.summaryScreen → SummaryPage)

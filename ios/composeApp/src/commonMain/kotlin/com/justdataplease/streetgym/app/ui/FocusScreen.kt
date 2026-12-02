@@ -102,6 +102,8 @@ import com.justdataplease.streetgym.app.resources.focus_side
 import com.justdataplease.streetgym.app.resources.focus_skip
 import com.justdataplease.streetgym.app.resources.focus_skip_description
 import com.justdataplease.streetgym.app.resources.focus_skip_rest
+import com.justdataplease.streetgym.app.resources.focus_skip_warmup
+import com.justdataplease.streetgym.app.resources.focus_skip_warmup_description
 import com.justdataplease.streetgym.app.resources.focus_start
 import com.justdataplease.streetgym.app.resources.focus_start_description
 import com.justdataplease.streetgym.app.resources.focus_start_side
@@ -357,7 +359,10 @@ private fun SetPage(state: FocusState, index: Int, training: Training, onAsk: (A
     val landscape = isLandscape()
 
     FocusFrame(
-        strip = { Strip(sectionTitle(step.section), stringResource(Res.string.focus_set_of, index + 1, state.flow.size), state, index, onFinish) },
+        strip = {
+            Strip(sectionTitle(step.section), stringResource(Res.string.focus_set_of, index + 1, state.flow.size), state, index, onFinish,
+                onSkipWarmUp = training::skipWarmUp.takeIf { step.section == Training.WARM_UP })
+        },
         // The exercise's line man, bound as Android's focus view binds it: the set's own name, else the movement's notes.
         fill = { modifier ->
             ExerciseFigure(
@@ -439,7 +444,10 @@ private fun SetPage(state: FocusState, index: Int, training: Training, onAsk: (A
 private fun RestPage(state: FocusState, page: FocusPage.Rest, training: Training, onFinish: () -> Unit) {
     val step = state.flow[page.index]
     FocusFrame(
-        strip = { Strip(sectionTitle(step.section), stringResource(Res.string.focus_set_of, page.index + 1, state.flow.size), state, page.index, onFinish) },
+        strip = {
+            Strip(sectionTitle(step.section), stringResource(Res.string.focus_set_of, page.index + 1, state.flow.size), state, page.index,
+                onFinish, onSkipWarmUp = training::skipWarmUp.takeIf { step.section == Training.WARM_UP })
+        },
         fill = { modifier ->
             Column(modifier) {
                 SectionLabel(stringResource(Res.string.focus_rest), Modifier.fillMaxWidth(), align = TextAlign.Center)
@@ -544,12 +552,23 @@ private fun FocusFrame(
     }
 }
 
-/** The section's name and Finish, then the class's sets as a strip and "Set 7 of 27". */
+/**
+ * The section's name and Finish, then the class's sets as a strip and "Set 7 of 27". In the warm-up [onSkipWarmUp]
+ * puts "Skip warm-up" beside Finish (Android: FocusWorkoutView.strip).
+ */
 @Composable
-private fun Strip(title: String, position: String, state: FocusState, current: Int?, onFinish: (() -> Unit)?) {
+private fun Strip(
+    title: String, position: String, state: FocusState, current: Int?, onFinish: (() -> Unit)?,
+    onSkipWarmUp: (() -> Unit)? = null,
+) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             SectionLabel(title, Modifier.weight(1f), padding = 4.dp)
+            if (onSkipWarmUp != null) TextAction(
+                stringResource(Res.string.focus_skip_warmup),
+                description = stringResource(Res.string.focus_skip_warmup_description, state.flow.keys(Training.WARM_UP).size),
+                onClick = onSkipWarmUp,
+            )
             if (onFinish != null) TextAction(stringResource(Res.string.finish), onClick = onFinish)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

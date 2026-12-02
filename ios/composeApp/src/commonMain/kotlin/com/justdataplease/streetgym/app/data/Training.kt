@@ -341,6 +341,23 @@ class Training internal constructor(
         saves.bump()
     }
 
+    /**
+     * Focus's "Skip warm-up" (Android: FocusWorkoutView.skipWarmup): every warm-up set ticked, as the list's section
+     * tick does, and no hold or rest running, so focus opens the first set after the warm-up.
+     */
+    fun skipWarmUp() {
+        val (active, flow) = current() ?: return
+        val keys = flow.keys(WARM_UP)
+        if (keys.isEmpty()) return
+        val at = now()
+        held = null
+        skips = Owned(active.startedAtEpochMillis, skipped(active) - keys.toSet())
+        progress.setCompleted(keys, true, at = at)
+        rest = null
+        clock = at
+        saves.bump()
+    }
+
     /** Leaves the set at [index] for later: the summary offers the skipped sets again. */
     fun skip(index: Int) {
         val (active, flow) = current() ?: return

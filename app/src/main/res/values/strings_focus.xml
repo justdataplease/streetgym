@@ -33,6 +33,8 @@
     <string name="focus_rest_left">%1$d seconds of rest left</string>
     <string name="focus_rest_over">Rest over. Set %1$d of %2$d, %3$s</string>
     <string name="focus_skip_rest">Skip rest</string>
+    <string name="focus_skip_warmup">Skip warm-up</string>
+    <string name="focus_skip_warmup_description">Skip warm-up: tick its %1$d sets and go to the first exercise</string>
     <string name="focus_add_rest">+15 s</string>
     <string name="focus_add_rest_description">Add 15 seconds of rest</string>
     <string name="focus_summary_complete">Class complete</string>

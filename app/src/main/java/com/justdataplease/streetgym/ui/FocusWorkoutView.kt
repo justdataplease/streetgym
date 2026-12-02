@@ -343,7 +343,10 @@ class FocusWorkoutView(
             })
         }
         val title = sectionTitles[step.section].orEmpty()
-        return screen(strip(title, context.getString(R.string.focus_set_of, index + 1, flow.size), completed, true), animation, info, controls)
+        return screen(
+            strip(title, context.getString(R.string.focus_set_of, index + 1, flow.size), completed, true, step.section),
+            animation, info, controls,
+        )
     }
 
     private fun restScreen(index: Int, completed: Set<String>): View {
@@ -387,7 +390,10 @@ class FocusWorkoutView(
             }), LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(8) })
         }
         val title = sectionTitles[step.section].orEmpty()
-        return screen(strip(title, context.getString(R.string.focus_set_of, index + 1, flow.size), completed, true), fill, info, controls)
+        return screen(
+            strip(title, context.getString(R.string.focus_set_of, index + 1, flow.size), completed, true, step.section),
+            fill, info, controls,
+        )
     }
 
     private fun summaryScreen(completed: Set<String>): View {
@@ -467,7 +473,7 @@ class FocusWorkoutView(
         }
 
     /** Section name and Finish, then the class progress bar and "Set 7 of 27". */
-    private fun strip(title: String, position: String, completed: Set<String>, finish: Boolean): LinearLayout =
+    private fun strip(title: String, position: String, completed: Set<String>, finish: Boolean, section: String? = null): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(LinearLayout(context).apply {
@@ -479,6 +485,10 @@ class FocusWorkoutView(
                     ellipsize = TextUtils.TruncateAt.END
                     setPadding(0, dp(4), 0, dp(4))
                 }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                // In the warm-up: "Skip warm-up" beside Finish, which ticks it all like the List's section tick.
+                if (section == WARMUP) addView(textAction(context.getString(R.string.focus_skip_warmup)) { skipWarmup() }.apply {
+                    contentDescription = context.getString(R.string.focus_skip_warmup_description, flow.keys(WARMUP).size)
+                })
                 if (finish) addView(textAction(context.getString(R.string.finish)) {
                     host.finish(flow.completedCount(host.completedSets()), flow.size)
                 })
@@ -610,6 +620,18 @@ class FocusWorkoutView(
         }
     }
 
+    /** Ticks every warm-up set, as the List's section tick does, and opens the first set after the warm-up. */
+    private fun skipWarmup() {
+        hold = null
+        val completed = host.completedSets()
+        flow.keys(WARMUP).forEach { key ->
+            skipped -= key
+            if (key !in completed) host.setCompleted(key, true)
+        }
+        host.skipRest()
+        render()
+    }
+
     private fun skip(index: Int) {
         hold = null
         skipped += flow[index].key
@@ -676,6 +698,7 @@ class FocusWorkoutView(
     private fun dp(value: Int): Int = context.dp(value)
 
     private companion object {
+        const val WARMUP = "warmup"
         // Session-only: kept through rotation and view switches, gone after the process ends.
         val skipped = mutableSetOf<String>()
         var hold: Hold? = null

@@ -89,6 +89,27 @@ class FocusScreenTest {
     }
 
     @Test
+    fun skipWarmUpTicksItAndOpensTheFirstSetAfterIt() = runComposeUiTest {
+        val model = model()
+        val first = model.today().next!!
+        val flow = Training.flow(first)
+        val warmUp = flow.keys(Training.WARM_UP)
+        val after = flow.keys.indexOfFirst { it !in warmUp }
+        assertTrue(warmUp.isNotEmpty() && after > 0)
+        setContent { StreetGymApp(model, PaddingValues()) }
+
+        onNodeWithText("START WORKOUT").performScrollTo().performClick()
+        // Even with the first set's countdown running, Skip warm-up ticks the whole warm-up and moves on.
+        onNodeWithText("START ${flow[0].set.durationSeconds} S").performClick()
+        onNodeWithText("Skip warm-up").performClick()
+        onNodeWithText("Set ${after + 1} of ${flow.size}").assertExists()
+        onNodeWithText("Skip warm-up").assertDoesNotExist()
+        assertTrue(model.training.active()!!.completedSetIds.containsAll(warmUp))
+        assertNull(model.training.state()!!.hold)
+        assertNull(model.training.state()!!.restEndsAt)
+    }
+
+    @Test
     fun endSessionFromTheListDropsTheClass() = runComposeUiTest {
         val model = model()
         val first = model.today().next!!
