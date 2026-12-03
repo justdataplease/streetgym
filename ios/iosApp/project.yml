@@ -284,8 +284,12 @@ targets:
     platform: iOS
     sources:
       - path: StreetGymTour
+      # Plus and Pro's products for SKTestSession (StoreKitTest), so the store pictures show the store's prices.
+      - path: Products.storekit
+        buildPhase: resources
     dependencies:
       - target: StreetGym
+      - sdk: StoreKitTest.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.justdataplease.streetgym.tour

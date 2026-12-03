@@ -120,6 +120,7 @@ fun main(args: Array<String>) {
     if (only != null) {
         for (theme in StreetTheme.entries) {
             if ("ready" in only) readyShots(program, theme, out)
+            if ("progress" in only) progressShots(program, theme, out)
             if ("timer" in only) timerShots(program, theme, out)
             if ("parks" in only) parksShots(program, theme, out)
             if ("workout" in only) workoutShots(program, theme, out)
